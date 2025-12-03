@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NL to SQL</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      color: #fff;
+    }
+    
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .header h1 { margin: 0; font-size: 2.5rem; }
+    .header .nav-link {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      transition: background 0.2s;
+      font-weight: 500;
+    }
+    .header .nav-link:hover { background: rgba(255,255,255,0.3); }
+    
+    .subtitle { margin: 0 0 30px 0; opacity: 0.85; font-size: 1.1rem; }
+    
+    .recorder-section {
+      background: rgba(255,255,255,0.15);
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .recorder-buttons { display: flex; gap: 12px; justify-content: center; margin-bottom: 12px; }
+    .recorder-buttons button {
+      padding: 12px 24px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .rec-btn { background: #e74c3c; color: #fff; }
+    .rec-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .stop-btn { background: #333; color: #fff; }
+    .stop-btn.active { background: #e74c3c; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 0.95rem; opacity: 0.9; }
+    
+    .textarea-section { margin-bottom: 16px; }
+    .textarea-section label { display: block; margin-bottom: 8px; font-weight: 600; }
+    .textarea-section textarea {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      resize: vertical;
+    }
+    
+    .submit-section button {
+      background: #fff;
+      color: #764ba2;
+      border: none;
+      padding: 12px 32px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .submit-section button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .submit-section button:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    .error-box {
+      background: #ff6b6b;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-top: 16px;
+    }
+    
+    .sql-section {
+      margin-top: 24px;
+      background: rgba(0,0,0,0.2);
+      padding: 16px;
+      border-radius: 8px;
+    }
+    .sql-section h3 { margin: 0 0 12px 0; }
+    .sql-section pre {
+      background: #1e1e1e;
+      color: #9cdcfe;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 0;
+    }
+    
+    .results-section { margin-top: 24px; }
+    .results-section h3 { margin: 0 0 12px 0; }
+    .table-wrapper { overflow-x: auto; background: #fff; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; color: #333; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f5f5f5; font-weight: 600; }
+    tr:hover { background: #fafafa; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎙️ NL → SQL</h1>
+      <a href="/transactions" class="nav-link">💳 Add Transaction</a>
+    </div>
+    <p class="subtitle">Speak your query, get database results</p>
+
+    <div class="recorder-section">
+      <div class="recorder-buttons">
+        <button class="rec-btn" id="recordBtn">🎤 Record</button>
+        <button class="stop-btn" id="stopBtn" disabled>⏹️ Stop</button>
+      </div>
+      <div class="status" id="status">Press Record to start</div>
+    </div>
+
+    <div class="textarea-section">
+      <label>Transcribed Text / Query:</label>
+      <textarea id="transcript" rows="4" placeholder="Your voice query will appear here, or type manually..."></textarea>
+    </div>
+
+    <div class="submit-section">
+      <button id="submitBtn">Submit Query</button>
+    </div>
+
+    <div class="error-box" id="errorBox" style="display:none;"></div>
+
+    <div class="sql-section" id="sqlSection" style="display:none;">
+      <h3>Generated SQL:</h3>
+      <pre id="sqlOutput"></pre>
+    </div>
+
+    <div class="results-section" id="resultsSection" style="display:none;">
+      <h3>Results (<span id="rowCount">0</span> rows)</h3>
+      <div class="table-wrapper">
+        <table id="resultsTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const recordBtn = document.getElementById('recordBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const status = document.getElementById('status');
+    const transcript = document.getElementById('transcript');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorBox = document.getElementById('errorBox');
+    const sqlSection = document.getElementById('sqlSection');
+    const sqlOutput = document.getElementById('sqlOutput');
+    const resultsSection = document.getElementById('resultsSection');
+    const rowCount = document.getElementById('rowCount');
+    const tableHead = document.getElementById('tableHead');
+    const tableBody = document.getElementById('tableBody');
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    recordBtn.addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(track => track.stop());
+          
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          const formData = new FormData();
+          formData.append('audio', blob, 'recording.webm');
+
+          status.textContent = 'Uploading & transcribing...';
+          
+          try {
+            const res = await fetch('/api/transcribe', {
+              method: 'POST',
+              body: formData
+            });
+            const data = await res.json();
+            
+            if (data.error) {
+              status.textContent = 'Error: ' + data.error;
+            } else {
+              transcript.value = data.transcript || '';
+              status.textContent = data.transcript ? 'Transcription complete!' : 'No speech detected';
+            }
+          } catch (err) {
+            status.textContent = 'Error: ' + err.message;
+          }
+        };
+
+        mediaRecorder.start();
+        recordBtn.disabled = true;
+        stopBtn.disabled = false;
+        stopBtn.classList.add('active');
+        status.textContent = '🔴 Recording... Speak now';
+      } catch (err) {
+        status.textContent = 'Microphone access denied';
+      }
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+        stopBtn.classList.remove('active');
+        status.textContent = 'Processing...';
+      }
+    });
+
+    submitBtn.addEventListener('click', async () => {
+      const text = transcript.value.trim();
+      if (!text) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Processing...';
+      errorBox.style.display = 'none';
+      sqlSection.style.display = 'none';
+      resultsSection.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+          errorBox.textContent = '⚠️ ' + data.error;
+          errorBox.style.display = 'block';
+        } else {
+          sqlOutput.textContent = data.sql;
+          sqlSection.style.display = 'block';
+
+          if (data.rows && data.rows.length > 0) {
+            rowCount.textContent = data.rows.length;
+            
+            const keys = Object.keys(data.rows[0]);
+            tableHead.innerHTML = '<tr>' + keys.map(k => `<th>${k}</th>`).join('') + '</tr>';
+            tableBody.innerHTML = data.rows.map(row => 
+              '<tr>' + keys.map(k => `<td>${row[k] ?? ''}</td>`).join('') + '</tr>'
+            ).join('');
+            
+            resultsSection.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        errorBox.textContent = '⚠️ ' + err.message;
+        errorBox.style.display = 'block';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Query';
+      }
+    });
+  </script>
+</body>
+</html>

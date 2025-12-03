@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Transaction | NL to SQL</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      color: #fff;
+    }
+    
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+    .header h1 { margin: 0; font-size: 2rem; }
+    .header .nav-link {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+    .header .nav-link:hover { background: rgba(255,255,255,0.3); }
+    
+    .subtitle { margin: 0 0 30px 0; opacity: 0.85; font-size: 1.1rem; }
+    
+    .form-section {
+      background: rgba(255,255,255,0.15);
+      padding: 30px;
+      border-radius: 12px;
+      margin-bottom: 30px;
+    }
+    
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+    }
+    
+    .form-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .form-group.full-width {
+      grid-column: 1 / -1;
+    }
+    .form-group label {
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .form-group label .required {
+      color: #ff6b6b;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      background: #fff;
+      color: #333;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      outline: 3px solid rgba(255,255,255,0.5);
+    }
+    .form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .btn {
+      padding: 14px 32px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-primary {
+      background: #fff;
+      color: #764ba2;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    .message-box {
+      padding: 14px 18px;
+      border-radius: 8px;
+      margin-top: 20px;
+      display: none;
+    }
+    .message-box.success {
+      background: #2ecc71;
+      color: #fff;
+    }
+    .message-box.error {
+      background: #ff6b6b;
+      color: #fff;
+    }
+    
+    /* Recent transactions section */
+    .transactions-section {
+      background: rgba(255,255,255,0.15);
+      padding: 30px;
+      border-radius: 12px;
+    }
+    .transactions-section h2 {
+      margin: 0 0 20px 0;
+      font-size: 1.5rem;
+    }
+    .table-wrapper {
+      overflow-x: auto;
+      background: #fff;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      color: #333;
+      font-size: 0.95rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    th {
+      background: #f5f5f5;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tr:hover { background: #fafafa; }
+    td.amount {
+      font-weight: 600;
+      color: #2c3e50;
+    }
+    .method-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #e8e8e8;
+      color: #555;
+    }
+    .method-badge.upi { background: #e3f2fd; color: #1976d2; }
+    .method-badge.bank { background: #e8f5e9; color: #388e3c; }
+    .method-badge.cash { background: #fff3e0; color: #f57c00; }
+    .method-badge.card { background: #fce4ec; color: #c2185b; }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+    .empty-state p { margin: 0; }
+    
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>💳 Add Transaction</h1>
+      <a href="/" class="nav-link">🎙️ Voice Query</a>
+    </div>
+    <p class="subtitle">Manually enter transaction details to keep your database updated</p>
+    
+    <!-- Transaction Form -->
+    <div class="form-section">
+      <form id="transactionForm">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Beneficiary <span class="required">*</span></label>
+            <input type="text" id="beneficiary" name="beneficiary" placeholder="e.g., John Doe, Amazon, Rent" required>
+          </div>
+          
+          <div class="form-group">
+            <label>Amount <span class="required">*</span></label>
+            <input type="number" id="amount" name="amount" placeholder="e.g., 1500.00" step="0.01" min="0" required>
+          </div>
+          
+          <div class="form-group">
+            <label>Date <span class="required">*</span></label>
+            <input type="date" id="date" name="date" required>
+          </div>
+          
+          <div class="form-group">
+            <label>Time</label>
+            <input type="time" id="time" name="time">
+          </div>
+          
+          <div class="form-group">
+            <label>Payment Method</label>
+            <select id="method" name="method">
+              <option value="">Select method...</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="Debit Card">Debit Card</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          
+          <div class="form-group full-width">
+            <label>Notes</label>
+            <textarea id="notes" name="notes" placeholder="Optional: Add any additional details about this transaction..."></textarea>
+          </div>
+        </div>
+        
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary" id="submitBtn">💾 Save Transaction</button>
+          <button type="reset" class="btn btn-secondary">🔄 Clear Form</button>
+        </div>
+      </form>
+      
+      <div class="message-box" id="messageBox"></div>
+    </div>
+    
+    <!-- Recent Transactions -->
+    <div class="transactions-section">
+      <h2>📋 Recent Transactions</h2>
+      <div id="transactionsContainer">
+        <div class="loading">Loading transactions...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('transactionForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const messageBox = document.getElementById('messageBox');
+    const transactionsContainer = document.getElementById('transactionsContainer');
+    
+    // Set default date to today
+    document.getElementById('date').valueAsDate = new Date();
+    
+    // Format currency
+    function formatCurrency(amount) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 2
+      }).format(amount);
+    }
+    
+    // Get method badge class
+    function getMethodClass(method) {
+      if (!method) return '';
+      const m = method.toLowerCase();
+      if (m.includes('upi')) return 'upi';
+      if (m.includes('bank')) return 'bank';
+      if (m.includes('cash')) return 'cash';
+      if (m.includes('card')) return 'card';
+      return '';
+    }
+    
+    // Show message
+    function showMessage(text, isError = false) {
+      messageBox.textContent = text;
+      messageBox.className = 'message-box ' + (isError ? 'error' : 'success');
+      messageBox.style.display = 'block';
+      setTimeout(() => { messageBox.style.display = 'none'; }, 5000);
+    }
+    
+    // Load transactions
+    async function loadTransactions() {
+      try {
+        const res = await fetch('/api/transactions');
+        const data = await res.json();
+        
+        if (data.error) {
+          transactionsContainer.innerHTML = `<div class="empty-state"><p>⚠️ ${data.error}</p></div>`;
+          return;
+        }
+        
+        const transactions = data.transactions || [];
+        
+        if (transactions.length === 0) {
+          transactionsContainer.innerHTML = `
+            <div class="empty-state">
+              <p>No transactions yet. Add your first transaction above!</p>
+            </div>
+          `;
+          return;
+        }
+        
+        const tableHTML = `
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Beneficiary</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${transactions.map(t => `
+                  <tr>
+                    <td>${t.date || '-'}</td>
+                    <td>${t.time || '-'}</td>
+                    <td>${t.beneficiary}</td>
+                    <td class="amount">${formatCurrency(t.amount)}</td>
+                    <td>${t.method ? `<span class="method-badge ${getMethodClass(t.method)}">${t.method}</span>` : '-'}</td>
+                    <td>${t.notes || '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        
+        transactionsContainer.innerHTML = tableHTML;
+      } catch (err) {
+        transactionsContainer.innerHTML = `<div class="empty-state"><p>⚠️ Failed to load transactions: ${err.message}</p></div>`;
+      }
+    }
+    
+    // Form submit handler
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ Saving...';
+      
+      const formData = {
+        beneficiary: document.getElementById('beneficiary').value.trim(),
+        amount: parseFloat(document.getElementById('amount').value),
+        date: document.getElementById('date').value,
+        time: document.getElementById('time').value || null,
+        method: document.getElementById('method').value || null,
+        notes: document.getElementById('notes').value.trim() || null
+      };
+      
+      try {
+        const res = await fetch('/api/add-transaction', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData)
+        });
+        
+        const data = await res.json();
+        
+        if (data.error) {
+          showMessage('⚠️ ' + data.error, true);
+        } else {
+          showMessage('✅ Transaction saved successfully! (ID: ' + data.transaction_id + ')');
+          form.reset();
+          document.getElementById('date').valueAsDate = new Date();
+          loadTransactions(); // Reload the list
+        }
+      } catch (err) {
+        showMessage('⚠️ Failed to save: ' + err.message, true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '💾 Save Transaction';
+      }
+    });
+    
+    // Load transactions on page load
+    loadTransactions();
+  </script>
+</body>
+</html>
